@@ -7,6 +7,7 @@ import { PageHero } from "@/components/site/Layout";
 import { Reveal } from "@/components/site/Reveal";
 import { SITE, whatsappLink } from "@/lib/site";
 import { validateEnquiry, type Enquiry } from "@/lib/enquiry";
+import { sendEnquiry } from "@/lib/eventflow";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -29,13 +30,29 @@ function Contact() {
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<Partial<Record<keyof Enquiry, string>>>({});
   const [done, setDone] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [reply, setReply] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [trap, setTrap] = useState(""); // honeypot: people never see or fill it
   const set = (k: keyof Enquiry) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
-  const submit = (e: FormEvent) => {
+  // Goes straight to the venue's EventFlow app (Enquiries), where the team calls back.
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     const errs = validateEnquiry(form);
     setErrors(errs);
-    if (Object.keys(errs).length === 0) setDone(true); // Demo only: connect a backend/form service here.
+    if (Object.keys(errs).length > 0) return;
+    setSending(true);
+    setSendError("");
+    const r = await sendEnquiry(form, { honeypot: trap });
+    setSending(false);
+    if (r.ok) {
+      setReply(r.message);
+      setDone(true);
+    } else {
+      setSendError(r.message);
+    }
   };
 
   const Err = ({ k }: { k: keyof Enquiry }) => (errors[k] ? <p className="mt-1 text-xs text-destructive">{errors[k]}</p> : null);
@@ -48,8 +65,8 @@ function Contact() {
           <Reveal>
             <h2 className="text-4xl text-forest md:text-5xl">Visit, call <em className="text-muted-foreground">or write</em></h2>
             <ul className="mt-10 space-y-5 text-sm">
-              <li className="flex gap-3"><Phone className="h-5 w-5 text-gold" />{SITE.phone}</li>
-              <li className="flex gap-3"><Mail className="h-5 w-5 text-gold" />{SITE.email}</li>
+              <li><a href={`tel:${SITE.phone.replace(/\s/g, "")}`} className="flex gap-3 hover:text-gold"><Phone className="h-5 w-5 text-gold" />{SITE.phone}</a></li>
+              <li><a href={`mailto:${SITE.email}`} className="flex gap-3 hover:text-gold"><Mail className="h-5 w-5 text-gold" />{SITE.email}</a></li>
               <li className="flex gap-3"><MapPin className="h-5 w-5 text-gold" />{SITE.address}</li>
             </ul>
             <a href={whatsappLink()} target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-full bg-forest px-6 py-3 text-sm font-semibold text-ivory hover:bg-gold hover:text-charcoal"><MessageCircle className="h-4 w-4" /> Chat on WhatsApp</a>
@@ -65,15 +82,16 @@ function Contact() {
                 <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-12 text-center">
                   <CheckCircle2 className="mx-auto h-12 w-12 text-gold" />
                   <h3 className="mt-6 text-4xl text-forest">Thank you, {form.name.split(" ")[0]}</h3>
-                  <p className="mx-auto mt-3 max-w-sm text-sm text-muted-foreground">This is a demo confirmation — enquiries aren't being sent yet. For now, please reach us on WhatsApp.</p>
+                  <p className="mx-auto mt-3 max-w-sm text-sm text-muted-foreground">{reply || "We have your enquiry and will call you soon."} Want to talk sooner? WhatsApp us.</p>
                   <div className="mt-8 flex justify-center gap-3">
                     <a href={whatsappLink()} target="_blank" rel="noreferrer" className="rounded-full bg-forest px-6 py-3 text-sm font-semibold text-ivory">WhatsApp us</a>
-                    <button onClick={() => { setForm(empty); setDone(false); }} className="rounded-full border border-forest px-6 py-3 text-sm font-semibold text-forest">New enquiry</button>
+                    <button onClick={() => { setForm(empty); setDone(false); setReply(""); }} className="rounded-full border border-forest px-6 py-3 text-sm font-semibold text-forest">New enquiry</button>
                   </div>
                 </motion.div>
               ) : (
                 <form onSubmit={submit} noValidate className="grid gap-5 sm:grid-cols-2">
                   <div className="sm:col-span-2"><p className="eyebrow text-gold">Enquiry form</p></div>
+                  <input name="website" value={trap} onChange={(e) => setTrap(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
                   <div><label className="mb-1 block text-xs font-semibold">Full name *</label><input className={field} value={form.name} onChange={set("name")} /><Err k="name" /></div>
                   <div><label className="mb-1 block text-xs font-semibold">Phone number *</label><input className={field} inputMode="tel" value={form.phone} onChange={set("phone")} /><Err k="phone" /></div>
                   <div><label className="mb-1 block text-xs font-semibold">Email address</label><input className={field} type="email" value={form.email} onChange={set("email")} /><Err k="email" /></div>
@@ -90,7 +108,8 @@ function Contact() {
                       {["Banquet Hall", "Wedding Lawn", "Hall + Lawn", "With guest rooms"].map((o) => <option key={o}>{o}</option>)}
                     </select></div>
                   <div className="sm:col-span-2"><label className="mb-1 block text-xs font-semibold">Message</label><textarea rows={4} className={field} value={form.message} onChange={set("message")} /></div>
-                  <button type="submit" className="rounded-full bg-gold px-8 py-4 text-sm font-semibold text-charcoal transition-transform hover:scale-[1.02] sm:col-span-2">Submit Enquiry</button>
+                  {sendError && <p role="alert" className="text-sm text-destructive sm:col-span-2">{sendError}</p>}
+                  <button type="submit" disabled={sending} className="rounded-full bg-gold px-8 py-4 text-sm font-semibold text-charcoal transition-transform hover:scale-[1.02] disabled:opacity-60 sm:col-span-2">{sending ? "Sending…" : "Submit Enquiry"}</button>
                 </form>
               )}
             </div>
