@@ -1,4 +1,5 @@
 import { NAV, SITE, whatsappLink } from "@/lib/site";
+import { EVENTFLOW } from "@/lib/eventflow";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, Globe, Mail, MapPin, Menu, MessageCircle, Phone, PlayCircle, X } from "lucide-react";
@@ -128,8 +129,8 @@ export function Footer() {
           <p className="eyebrow mb-5 text-gold">Visit</p>
           <ul className="space-y-3 text-sm text-ivory/75">
             <li className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold" />{SITE.address}</li>
-            <li className="flex gap-2"><Phone className="h-4 w-4 text-gold" />{SITE.phone}</li>
-            <li className="flex gap-2"><Mail className="h-4 w-4 text-gold" />{SITE.email}</li>
+            <li><a href={`tel:${SITE.phone.replace(/\s/g, "")}`} className="flex gap-2 hover:text-gold"><Phone className="h-4 w-4 text-gold" />{SITE.phone}</a></li>
+            <li><a href={`mailto:${SITE.email}`} className="flex gap-2 hover:text-gold"><Mail className="h-4 w-4 text-gold" />{SITE.email}</a></li>
             <li><a href={SITE.mapsUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-gold">Open in Google Maps</a></li>
             <li>
               <a href={whatsappLink()} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 font-semibold text-charcoal">
@@ -146,6 +147,12 @@ export function Footer() {
               All management rights reserved by{" "}
               <a href="https://www.loopax.online/" target="_blank" rel="noreferrer" className="text-ivory/75 underline underline-offset-4 hover:text-gold">
                 Loopax Org
+              </a>
+            </span>
+            <span className="mt-2 block">
+              Bookings, team and guest updates run on{" "}
+              <a href={EVENTFLOW.website} target="_blank" rel="noreferrer" className="text-ivory/75 underline underline-offset-4 hover:text-gold">
+                EventFlow
               </a>
             </span>
             <span className="mt-2 block">Made with love by</span>

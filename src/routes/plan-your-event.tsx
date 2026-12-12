@@ -15,6 +15,7 @@ import { PageHero } from "@/components/site/Layout";
 import { Reveal, SectionTitle } from "@/components/site/Reveal";
 import { SITE } from "@/lib/site";
 import { planMessage, suggestVenue, type Setting } from "@/lib/planner";
+import { sendEnquiry } from "@/lib/eventflow";
 
 export const Route = createFileRoute("/plan-your-event")({
   head: () => ({
@@ -50,6 +51,28 @@ function Plan() {
   const venues = suggestVenue(setting, stay);
   const wa = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(planMessage({ event, guests, date, venues }))}`;
   const labels = ["Occasion", "Setting", "Details", "Your plan"];
+
+  // 'Call me back': the plan goes to the venue's EventFlow inbox with the name and number.
+  const [cbName, setCbName] = useState("");
+  const [cbPhone, setCbPhone] = useState("");
+  const [cbTrap, setCbTrap] = useState("");
+  const [cbState, setCbState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [cbMsg, setCbMsg] = useState("");
+  const callBack = async () => {
+    const digits = cbPhone.replace(/[\s\-+()]/g, "");
+    if (cbName.trim().length < 2 || !/^(91)?[6-9]\d{9}$/.test(digits)) {
+      setCbState("error");
+      setCbMsg("Please enter your name and a 10-digit mobile number.");
+      return;
+    }
+    setCbState("sending");
+    const r = await sendEnquiry(
+      { name: cbName, phone: cbPhone, email: "", eventType: event, date, guests: String(guests), venue: venues.join(", "), message: planMessage({ event, guests, date, venues }) },
+      { honeypot: cbTrap },
+    );
+    setCbState(r.ok ? "done" : "error");
+    setCbMsg(r.message);
+  };
 
   const card = (active: boolean) => `group relative overflow-hidden rounded-2xl text-left transition-all ${active ? "ring-2 ring-gold ring-offset-4 ring-offset-ivory" : ""}`;
 
@@ -133,6 +156,24 @@ function Plan() {
                       <div className="mt-8 flex flex-wrap gap-3">
                         <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-semibold text-charcoal"><MessageCircle className="h-4 w-4" /> Send plan on WhatsApp</a>
                         <Link to="/contact" className="rounded-full border border-ivory/40 px-6 py-3 text-sm font-semibold hover:bg-ivory hover:text-forest">Full enquiry form</Link>
+                      </div>
+                      <div className="mt-8 rounded-2xl border border-ivory/20 bg-ivory/10 p-5 backdrop-blur-md">
+                        {cbState === "done" ? (
+                          <p role="status" className="flex items-center gap-2 text-sm"><Check className="h-4 w-4 text-gold" />{cbMsg}</p>
+                        ) : (
+                          <>
+                            <p className="eyebrow text-gold">Or we call you</p>
+                            <input value={cbTrap} onChange={(e) => setCbTrap(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                              <input value={cbName} onChange={(e) => setCbName(e.target.value)} placeholder="Your name" autoComplete="name" aria-label="Your name" className="rounded-full border border-ivory/30 bg-transparent px-4 py-2.5 text-sm text-ivory placeholder:text-ivory/50 outline-none focus:border-gold" />
+                              <input value={cbPhone} onChange={(e) => setCbPhone(e.target.value)} placeholder="Mobile number" inputMode="tel" autoComplete="tel" aria-label="Mobile number" className="rounded-full border border-ivory/30 bg-transparent px-4 py-2.5 text-sm text-ivory placeholder:text-ivory/50 outline-none focus:border-gold" />
+                            </div>
+                            {cbState === "error" && <p role="alert" className="mt-2 text-xs text-gold">{cbMsg}</p>}
+                            <button type="button" onClick={callBack} disabled={cbState === "sending"} className="mt-3 rounded-full bg-ivory px-6 py-2.5 text-sm font-semibold text-forest hover:bg-gold hover:text-charcoal disabled:opacity-60">
+                              {cbState === "sending" ? "Sending…" : "Request a call back"}
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

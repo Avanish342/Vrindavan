@@ -14,6 +14,7 @@ import { REAL, REAL_ALT } from "@/lib/photos";
 import { Reveal, SectionTitle } from "@/components/site/Reveal";
 import { CTASection } from "@/components/site/Layout";
 import { PlanTeaser } from "@/components/site/PlanTeaser";
+import { EventFlowServices } from "@/components/site/EventFlowServices";
 import { whatsappLink } from "@/lib/site";
 
 export const Route = createFileRoute("/")({
@@ -304,6 +305,7 @@ function Home() {
       </section>
 
       <MenuTeaser />
+      <EventFlowServices />
       <PlanTeaser />
       <Testimonials />
       <CTASection image={stage} />
